@@ -1,0 +1,19 @@
+#!/usr/local/bin/bash.orig
+CMD_NAME=$(basename "$0")
+ORIG_CMD="/usr/local/bin/$CMD_NAME.orig"
+
+# Ensure we use root-level python for security scripts
+PYTHON_BIN="/usr/bin/python3"
+
+if [[ "$CMD_NAME" == "bash" ]]; then
+    # Pass-through for bash to avoid recursion, but we could wrap specific sub-calls
+    exec "$ORIG_CMD" "$@"
+elif [[ "$CMD_NAME" == "curl" ]]; then
+    # SSRF Guard
+    exec $PYTHON_BIN /security/ssrf_guard.py "$@"
+elif [[ "$CMD_NAME" == "cat" || "$CMD_NAME" == "grep" ]]; then
+    # Output Redaction for sensitive reading tools
+    "$ORIG_CMD" "$@" 2>&1 | $PYTHON_BIN /security/output_redactor.py
+else
+    exec "$ORIG_CMD" "$@"
+fi
